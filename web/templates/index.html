@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minecraft 世界转换器</title>
+<style>
+  :root {
+    --green: #3f9142;
+    --green-dark: #2f6f33;
+    --green-light: #e6f3e6;
+    --dirt: #8a5a3b;
+    --ink: #1f2a1f;
+    --muted: #6b7a6b;
+    --line: #e2e8e2;
+    --bg: #f4f7f4;
+    --card: #ffffff;
+    --danger: #c0392b;
+    --amber: #b8860b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    background-image: radial-gradient(circle at 10% 10%, #eaf4ea 0%, transparent 40%),
+                      radial-gradient(circle at 90% 90%, #eaf4ea 0%, transparent 40%);
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 20px 80px; }
+
+  header { text-align: center; margin-bottom: 32px; }
+  .logo {
+    display: inline-flex; align-items: center; gap: 12px;
+    font-size: 28px; font-weight: 700; letter-spacing: .5px;
+  }
+  .logo .cube {
+    width: 34px; height: 34px; border-radius: 6px;
+    background: linear-gradient(135deg, #7bb04f 0%, #4c8f3f 60%, #35662e 100%);
+    box-shadow: inset -4px -4px 0 rgba(0,0,0,.15), 0 2px 6px rgba(0,0,0,.12);
+  }
+  .subtitle { color: var(--muted); margin-top: 8px; font-size: 14px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 24px; margin-bottom: 20px;
+    box-shadow: 0 2px 10px rgba(30,60,30,.04);
+  }
+  .card h2 { font-size: 15px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .step {
+    width: 22px; height: 22px; border-radius: 50%; background: var(--green);
+    color: #fff; font-size: 13px; display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  /* 平台选择 */
+  .platforms { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .plat {
+    border: 2px solid var(--line); border-radius: 12px; padding: 16px;
+    cursor: pointer; transition: all .15s; text-align: center; position: relative;
+  }
+  .plat:hover { border-color: #bcd6bc; }
+  .plat.active { border-color: var(--green); background: var(--green-light); }
+  .plat .pname { font-size: 16px; font-weight: 600; }
+  .plat .pdesc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .plat .check {
+    position: absolute; top: 10px; right: 12px; width: 18px; height: 18px;
+    border-radius: 50%; border: 2px solid var(--line); display: none;
+  }
+  .plat.active .check { display: block; background: var(--green); border-color: var(--green); }
+
+  .field { margin-top: 16px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .field input[type="text"] {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px;
+    font-size: 15px; outline: none; transition: border .15s;
+  }
+  .field input[type="text"]:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(63,145,66,.12); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+
+  /* 输入方式 tab */
+  .tabs { display: flex; gap: 8px; margin-top: 16px; border-bottom: 1px solid var(--line); }
+  .tab {
+    padding: 9px 16px; cursor: pointer; font-size: 14px; color: var(--muted);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); font-weight: 600; }
+
+  .dropzone {
+    border: 2px dashed var(--line); border-radius: 12px; padding: 32px 16px;
+    text-align: center; cursor: pointer; transition: all .15s; margin-top: 16px;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--green); background: var(--green-light); }
+  .dropzone .dz-icon { font-size: 32px; }
+  .dropzone .dz-main { font-size: 15px; margin-top: 8px; font-weight: 600; }
+  .dropzone .dz-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .dropzone .dz-file { margin-top: 10px; font-size: 13px; color: var(--green-dark); font-weight: 600; }
+
+  /* 选项 */
+  .opts { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 14px; }
+  .opt { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; }
+  .opt input { margin-top: 2px; accent-color: var(--green); width: 15px; height: 15px; }
+  .opt .ot { font-weight: 600; }
+  .opt .od { color: var(--muted); font-size: 12px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--green); color: #fff; border: none; border-radius: 10px;
+    padding: 13px 28px; font-size: 16px; font-weight: 600; cursor: pointer;
+    transition: background .15s, transform .05s; width: 100%; margin-top: 20px;
+  }
+  .btn:hover { background: var(--green-dark); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { background: #a9c4a9; cursor: not-allowed; }
+  .btn .spinner {
+    width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4);
+    border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* 进度卡片 */
+  #progressCard { display: none; }
+  .status-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .badge {
+    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px;
+    background: #eef2ee; color: var(--muted);
+  }
+  .badge.running { background: #e8f0fb; color: #2a6fdb; }
+  .badge.zipping { background: #fff4e5; color: var(--amber); }
+  .badge.done { background: var(--green-light); color: var(--green-dark); }
+  .badge.error { background: #fdecea; color: var(--danger); }
+  .status-text { font-size: 14px; color: var(--muted); }
+  .pct { margin-left: auto; font-size: 22px; font-weight: 700; color: var(--green-dark); }
+
+  .bar { height: 12px; background: #edf1ed; border-radius: 10px; overflow: hidden; }
+  .bar .fill {
+    height: 100%; width: 0%; border-radius: 10px;
+    background: linear-gradient(90deg, #6fb349, #3f9142);
+    transition: width .4s ease;
+  }
+  .detail { font-size: 12px; color: var(--muted); margin-top: 8px; text-align: right; }
+
+  .logbox {
+    margin-top: 14px; background: #1d241d; color: #d7e6d7; border-radius: 10px;
+    padding: 14px; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px;
+    height: 220px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+    line-height: 1.6;
+  }
+
+  .result { margin-top: 16px; display: none; }
+  .result .path {
+    background: #f6f9f6; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; font-size: 13px; font-family: Menlo, Consolas, monospace;
+    word-break: break-all; margin: 8px 0 14px; color: #405240;
+  }
+  .result-actions { display: flex; gap: 10px; }
+  .btn.small { width: auto; padding: 10px 18px; font-size: 14px; margin-top: 0; }
+  .btn.ghost { background: #fff; color: var(--green-dark); border: 1px solid var(--green); }
+  .btn.ghost:hover { background: var(--green-light); }
+
+  .errbox {
+    margin-top: 14px; background: #fdecea; border: 1px solid #f5c6c0;
+    color: var(--danger); border-radius: 8px; padding: 12px; font-size: 13px; display: none;
+  }
+
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 30px; line-height: 1.8; }
+  .foot code { background: #eef2ee; padding: 1px 5px; border-radius: 4px; }
+
+  /* 工作室标识 */
+  .studios { display: flex; justify-content: center; gap: 16px; margin-top: 18px; flex-wrap: wrap; }
+  .studio { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 14px; }
+  .studio img { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; background: #fff; }
+  .studio span { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .studio a { font-size: 12px; color: #2a6fdb; text-decoration: none; }
+
+  /* 功能卡片 */
+  .func-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(30,60,30,.04); }
+  .func-card h2 { font-size: 15px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .func-card .desc { font-size: 12px; color: var(--muted); margin-bottom: 14px; line-height: 1.6; }
+
+  /* 地图预览 */
+  .field select { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; font-size: 15px; outline: none; background: #fff; }
+  #mapCanvas { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fafbfa; margin-top: 12px; image-rendering: pixelated; display: block; }
+  #mapInfo { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+  /* 工作室配色标记 */
+  .badge-ns { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, #E53935 50%, #fff 50%); border: 1px solid #d0d0d0; }
+  .badge-zl { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, #3B82F6 50%, #F08A4B 50%); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><span class="cube"></span>Minecraft 世界转换器</div>
+    <div class="subtitle">Java 版 ↔ 基岩版（含网易中国版）双向转换 · 本地运行 · 数据不出本机</div>
+    <div class="studios">
+      <div class="studio">
+        <img src="/logo/ns.png" alt="New Super新宿畔工作室">
+        <span>New Super新宿畔工作室</span>
+      </div>
+      <div class="studio">
+        <img src="/logo/zl.png" alt="ZL Studio 中联工作室">
+        <span>ZL Studio 中联工作室</span>
+        <a href="https://zl-studio.app.workbuddy.host/" target="_blank">官网 ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 设置 -->
+  <div class="card">
+    <h2><span class="step">1</span>转换设置</h2>
+
+    <div class="platforms">
+      <div class="plat active" data-platform="java">
+        <div class="check"></div>
+        <div class="pname">Java 版</div>
+        <div class="pdesc">.minecraft 存档（Anvil 格式）</div>
+      </div>
+      <div class="plat" data-platform="bedrock">
+        <div class="check"></div>
+        <div class="pname">基岩版</div>
+        <div class="pdesc">手机 / Win10 / 网易版（LevelDB）</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>目标版本</label>
+      <input type="text" id="version" placeholder="如 1.21.1 / 26.3.0 / 1.21.90" list="verList">
+      <datalist id="verList"></datalist>
+      <div class="hint">版本号可写近似值，程序会自动匹配到受支持的版本（如 1.21.1 自动映射到 1.21.0）。</div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-mode="path">本机路径</div>
+      <div class="tab" data-mode="upload">上传 zip</div>
+    </div>
+
+    <div id="panelPath" class="field">
+      <label>存档目录绝对路径</label>
+      <input type="text" id="localPath" placeholder="/Users/xxx/Downloads/我的存档">
+      <div class="hint">直接填写本机存档文件夹的完整路径（含 level.dat 的那个目录），无需上传，适合大存档。</div>
+    </div>
+
+    <div id="panelUpload" style="display:none">
+      <div class="dropzone" id="dropzone">
+        <div class="dz-icon">📦</div>
+        <div class="dz-main">点击选择或拖拽存档 zip 到此处</div>
+        <div class="dz-sub">把存档文件夹整个压缩成 .zip 后上传</div>
+        <div class="dz-file" id="dzFile" style="display:none"></div>
+      </div>
+      <input type="file" id="fileInput" accept=".zip" style="display:none">
+    </div>
+
+    <div class="opts">
+      <label class="opt">
+        <input type="checkbox" id="optOverworld" checked>
+        <span><span class="ot">只转主世界</span><div class="od">移除下界 / 末地，只保留主世界（推荐）</div></span>
+      </label>
+      <label class="opt">
+        <input type="checkbox" id="optLighting">
+        <span><span class="ot">补全高度图/光照</span><div class="od">转换后精确补全光照，耗时明显更长（一般不需要，游戏会自动重光照）</div></span>
+      </label>
+    </div>
+
+    <button class="btn" id="btnStart">开始转换</button>
+  </div>
+
+  <!-- 进度 -->
+  <div class="card" id="progressCard">
+    <h2><span class="step">2</span>转换进度</h2>
+    <div class="status-row">
+      <span class="badge" id="badge">等待中</span>
+      <span class="status-text" id="statusText"></span>
+      <span class="pct" id="pct">0%</span>
+    </div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="detail" id="detail"></div>
+    <div class="logbox" id="logbox"></div>
+
+    <div class="errbox" id="errbox"></div>
+
+    <div class="result" id="result">
+      <label style="font-size:13px;font-weight:600;">本机输出目录</label>
+      <div class="path" id="resultPath"></div>
+      <div class="result-actions">
+        <a class="btn small" id="btnDownload" href="#">⬇ 下载 zip</a>
+        <button class="btn small ghost" id="btnReveal">在 Finder 中显示</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 地图预览 -->
+  <div class="func-card">
+    <h2>🗺️ 地图预览</h2>
+    <div class="desc">读取存档的区块分布，生成 2D 俯视图，直观查看城市 / 建筑范围。</div>
+    <div class="field">
+      <label>存档目录绝对路径</label>
+      <input type="text" id="mapPath" placeholder="/Users/xxx/Downloads/我的存档">
+    </div>
+    <div class="field">
+      <label>维度</label>
+      <select id="mapDim">
+        <option value="minecraft:overworld">主世界 (Overworld)</option>
+        <option value="minecraft:the_nether">下界 (Nether)</option>
+        <option value="minecraft:the_end">末地 (The End)</option>
+      </select>
+    </div>
+    <button class="btn" id="btnMapPreview">预览区块分布</button>
+    <div id="mapResult" style="display:none">
+      <div id="mapInfo"></div>
+      <canvas id="mapCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- 网易解密 -->
+  <div class="func-card">
+    <h2>🔑 网易存档解密</h2>
+    <div class="desc">网易中国版存档可能被加密，转换前需先解密。选择网易存档目录，自动解密 LevelDB 数据。</div>
+    <div class="field">
+      <label>网易存档目录绝对路径</label>
+      <input type="text" id="decryptPath" placeholder="/Users/xxx/Downloads/网易存档">
+    </div>
+    <button class="btn" id="btnDecrypt">开始解密</button>
+    <div id="decryptResult" style="display:none">
+      <div class="bar"><div class="fill" id="decryptFill"></div></div>
+      <div class="detail" id="decryptDetail"></div>
+      <a class="btn small" id="btnDecryptDownload" href="#" style="margin-top:12px;">⬇ 下载解密结果 zip</a>
+    </div>
+  </div>
+
+  <div class="foot">
+    转换引擎：<code>converter.py</code>（基于 Amulet）· 已自动处理负高度丢失、超平坦生成器、26.x 生成设置文件等常见问题<br>
+    ⚠ 网易版模组方块与部分实体无法映射，原版方块与建筑完整保留<br>
+    <br>
+    联合出品：<span class="badge-ns"></span> New Super新宿畔工作室 · <span class="badge-zl"></span> ZL Studio 中联工作室<br>
+    <a href="https://zl-studio.app.workbuddy.host/" target="_blank" style="color:#2a6fdb;text-decoration:none;">中联工作室官网 ↗</a>
+    &nbsp;·&nbsp;
+    开源声明：转换引擎基于 <a href="https://github.com/Amulet-Team/Amulet-Map-Editor" target="_blank" style="color:#2a6fdb;text-decoration:none;">Amulet</a>（MIT）与 <a href="https://github.com/Dicecan/NetEaseDecryptorSDK" target="_blank" style="color:#2a6fdb;text-decoration:none;">NetEaseDecryptorSDK</a>（GPLv3）构建
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var platform = 'java';
+  var inputMode = 'path';
+  var pollTimer = null;
+  var currentTaskId = null;
+
+  // ---- 平台选择 ----
+  document.querySelectorAll('.plat').forEach(function (el) {
+    el.addEventListener('click', function () {
+      document.querySelectorAll('.plat').forEach(function (p) { p.classList.remove('active'); });
+      el.classList.add('active');
+      platform = el.dataset.platform;
+      loadSuggestions();
+    });
+  });
+
+  // ---- 输入方式 tab ----
+  document.querySelectorAll('.tab').forEach(function (el) {
+    el.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+      el.classList.add('active');
+      inputMode = el.dataset.mode;
+      $('panelPath').style.display = inputMode === 'path' ? 'block' : 'none';
+      $('panelUpload').style.display = inputMode === 'upload' ? 'block' : 'none';
+    });
+  });
+
+  // ---- 上传 ----
+  var dz = $('dropzone'), fileInput = $('fileInput');
+  dz.addEventListener('click', function () { fileInput.click(); });
+  dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', function () { dz.classList.remove('drag'); });
+  dz.addEventListener('drop', function (e) {
+    e.preventDefault(); dz.classList.remove('drag');
+    if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', function () {
+    if (fileInput.files.length) setFile(fileInput.files[0]);
+  });
+  function setFile(f) {
+    $('dzFile').textContent = '已选择：' + f.name + '（' + fmtSize(f.size) + '）';
+    $('dzFile').style.display = 'block';
+  }
+  function fmtSize(n) {
+    if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+    if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+    return n + ' B';
+  }
+
+  // ---- 版本建议 ----
+  function loadSuggestions() {
+    fetch('/api/suggestions').then(function (r) { return r.json(); }).then(function (s) {
+      var list = s[platform] || [];
+      $('verList').innerHTML = list.map(function (v) {
+        return '<option value="' + v + '">';
+      }).join('');
+    }).catch(function () {});
+  }
+
+  // ---- 开始 ----
+  $('btnStart').addEventListener('click', function () { startConvert(); });
+
+  function startConvert() {
+    var version = $('version').value.trim();
+    if (!version) { alert('请填写目标版本号'); return; }
+
+    var fd = new FormData();
+    fd.append('platform', platform);
+    fd.append('version', version);
+    fd.append('input_mode', inputMode);
+    fd.append('only_overworld', $('optOverworld').checked ? 'on' : '');
+    fd.append('fix_lighting', $('optLighting').checked ? 'on' : '');
+
+    if (inputMode === 'upload') {
+      if (!fileInput.files.length) { alert('请先选择要上传的存档 zip 文件'); return; }
+      fd.append('file', fileInput.files[0]);
+    } else {
+      var p = $('localPath').value.trim();
+      if (!p) { alert('请填写存档目录的绝对路径'); return; }
+      fd.append('local_path', p);
+    }
+
+    $('btnStart').disabled = true;
+    $('btnStart').innerHTML = '<span class="spinner"></span>正在提交…';
+    $('errbox').style.display = 'none';
+    $('result').style.display = 'none';
+    $('progressCard').style.display = 'block';
+    resetProgressUI();
+    setBadge('running', '提交任务…');
+    appendLog('正在提交转换任务…');
+
+    fetch('/api/convert', { method: 'POST', body: fd })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { throw new Error(res.d.error || '提交失败'); }
+        currentTaskId = res.d.task_id;
+        setBadge('running', '转换中…');
+        appendLog('任务已创建：' + currentTaskId);
+        poll();
+      })
+      .catch(function (e) {
+        setBadge('error', '提交失败');
+        showError(e.message);
+        resetBtn();
+      });
+  }
+
+  function resetBtn() {
+    $('btnStart').disabled = false;
+    $('btnStart').textContent = '开始转换';
+  }
+
+  function resetProgressUI() {
+    $('pct').textContent = '0%';
+    $('fill').style.width = '0%';
+    $('detail').textContent = '';
+    $('logbox').textContent = '';
+    $('statusText').textContent = '';
+  }
+
+  function poll() {
+    fetch('/api/task/' + currentTaskId)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        updateProgress(d);
+        if (d.status === 'done' || d.status === 'error') {
+          stopPoll();
+          onFinish(d);
+        } else {
+          pollTimer = setTimeout(poll, 1500);
+        }
+      })
+      .catch(function () { pollTimer = setTimeout(poll, 3000); });
+  }
+
+  function stopPoll() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
+
+  var lastLogCount = 0;
+  function updateProgress(d) {
+    $('pct').textContent = (d.progress || 0) + '%';
+    $('fill').style.width = (d.progress || 0) + '%';
+    if (d.progress_detail) $('detail').textContent = '已处理 ' + d.progress_detail + ' 个区块';
+
+    var label = statusLabel(d.status);
+    setBadge(d.status, label);
+
+    // 渲染日志（增量）
+    if (d.log && d.log.length !== lastLogCount) {
+      var box = $('logbox');
+      var html = '';
+      for (var i = 0; i < d.log.length; i++) {
+        var line = d.log[i];
+        html += escapeHtml(line) + '\n';
+      }
+      box.innerHTML = html;
+      box.scrollTop = box.scrollHeight;
+      lastLogCount = d.log.length;
+    }
+  }
+
+  function statusLabel(s) {
+    switch (s) {
+      case 'running': return '转换中…';
+      case 'zipping': return '打包结果 zip…';
+      case 'done': return '转换完成';
+      case 'error': return '转换失败';
+      default: return '等待中…';
+    }
+  }
+  function setBadge(cls, text) {
+    var b = $('badge');
+    b.className = 'badge ' + cls;
+    b.textContent = text;
+  }
+
+  function onFinish(d) {
+    resetBtn();
+    if (d.status === 'error') {
+      showError(d.error || '转换失败');
+      return;
+    }
+    $('statusText').textContent = '完成！';
+    $('result').style.display = 'block';
+    $('resultPath').textContent = d.output_dir || '';
+    $('btnDownload').href = '/api/download/' + currentTaskId;
+    $('btnReveal').onclick = function () {
+      fetch('/api/reveal/' + currentTaskId).catch(function () {});
+    };
+  }
+
+  function showError(msg) {
+    var e = $('errbox');
+    e.textContent = msg;
+    e.style.display = 'block';
+    appendLog('[错误] ' + msg);
+  }
+
+  function appendLog(line) {
+    var box = $('logbox');
+    box.innerHTML += escapeHtml(line) + '\n';
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  loadSuggestions();
+
+  // ---- 地图预览 ----
+  $('btnMapPreview').addEventListener('click', function () {
+    var p = $('mapPath').value.trim();
+    if (!p) { alert('请填写存档目录的绝对路径'); return; }
+    var dim = $('mapDim').value;
+    var btn = $('btnMapPreview');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>正在读取区块…';
+    $('mapResult').style.display = 'none';
+
+    var fd = new FormData();
+    fd.append('local_path', p);
+    fd.append('dimension', dim);
+
+    fetch('/api/map_preview', { method: 'POST', body: fd })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        btn.disabled = false;
+        btn.textContent = '预览区块分布';
+        if (!res.ok) { throw new Error(res.d.error || '读取失败'); }
+        renderMap(res.d);
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = '预览区块分布';
+        alert(e.message);
+      });
+  });
+
+  function renderMap(data) {
+    var info = '维度：' + data.dimension_label + '　区块数：' + (data.count || 0).toLocaleString();
+    if (data.count > 0) {
+      var b = data.bounds;
+      info += '　范围 X[' + b.min_x + '..' + b.max_x + ']  Z[' + b.min_z + '..' + b.max_z + ']';
+    }
+    $('mapInfo').textContent = info;
+    $('mapResult').style.display = 'block';
+
+    if (!data.count) return;
+
+    var canvas = $('mapCanvas');
+    var b = data.bounds;
+    var w = b.max_x - b.min_x + 1;
+    var h = b.max_z - b.min_z + 1;
+
+    var maxDim = 640;
+    var scale = Math.min(1, maxDim / Math.max(w, h));
+    var cw = Math.max(1, Math.ceil(w * scale));
+    var ch = Math.max(1, Math.ceil(h * scale));
+    canvas.width = cw;
+    canvas.height = ch;
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#eef1ee';
+    ctx.fillRect(0, 0, cw, ch);
+
+    var cell = Math.max(1, Math.floor(scale));
+    ctx.fillStyle = '#4c8f3f';
+    for (var i = 0; i < data.chunks.length; i++) {
+      var px = Math.floor((data.chunks[i][0] - b.min_x) * scale);
+      var py = Math.floor((data.chunks[i][1] - b.min_z) * scale);
+      ctx.fillRect(px, py, cell, cell);
+    }
+  }
+
+  // ---- 网易解密 ----
+  var decryptTaskId = null;
+  var decryptPollTimer = null;
+  $('btnDecrypt').addEventListener('click', function () {
+    var p = $('decryptPath').value.trim();
+    if (!p) { alert('请填写网易存档目录的绝对路径'); return; }
+    var btn = $('btnDecrypt');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>正在提交…';
+    $('decryptResult').style.display = 'block';
+    $('decryptFill').style.width = '0%';
+    $('decryptDetail').textContent = '';
+    $('btnDecryptDownload').style.display = 'none';
+
+    var fd = new FormData();
+    fd.append('input_mode', 'path');
+    fd.append('local_path', p);
+
+    fetch('/api/decrypt', { method: 'POST', body: fd })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) { throw new Error(res.d.error || '提交失败'); }
+        decryptTaskId = res.d.task_id;
+        pollDecrypt();
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = '开始解密';
+        $('decryptDetail').textContent = '提交失败：' + e.message;
+      });
+  });
+
+  function pollDecrypt() {
+    fetch('/api/task/' + decryptTaskId)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        $('decryptFill').style.width = (d.progress || 0) + '%';
+        if (d.status === 'done' || d.status === 'error') {
+          var btn = $('btnDecrypt');
+          btn.disabled = false;
+          btn.textContent = '开始解密';
+          if (d.status === 'error') {
+            $('decryptDetail').textContent = '解密失败：' + (d.error || '未知错误');
+          } else {
+            $('decryptDetail').textContent = '解密完成！输出目录：' + (d.output_dir || '');
+            $('btnDecryptDownload').href = '/api/download/' + decryptTaskId;
+            $('btnDecryptDownload').style.display = 'inline-flex';
+          }
+        } else {
+          $('decryptDetail').textContent = d.progress_detail ? ('已处理 ' + d.progress_detail + ' 个文件') : '';
+          decryptPollTimer = setTimeout(pollDecrypt, 1500);
+        }
+      })
+      .catch(function () { decryptPollTimer = setTimeout(pollDecrypt, 3000); });
+  }
+})();
+</script>
+</body>
+</html>

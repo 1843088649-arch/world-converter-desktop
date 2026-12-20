@@ -1,0 +1,18 @@
+# 打包产物
+dist/
+build/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# macOS
+.DS_Store
+
+# 运行时临时目录
+web_workspace/
+
+# 图标中间产物
+app_icon/icon.iconset/
+app_icon/app_icon_preview.png
