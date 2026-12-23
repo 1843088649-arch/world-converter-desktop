@@ -43,6 +43,11 @@ def derive_key(current_bytes: bytes, manifest_name: str) -> bytes:
 
     if len(raw_key) == 16 and raw_key[:8] == raw_key[8:16]:
         return raw_key[:8]
+    # 网易密钥为 8 字节周期密钥。CURRENT 明文长度取决于 MANIFEST 文件名长度
+    # （6 位编号=16 字节、7 位编号=17 字节），不能只在恰好 16 字节时折叠，
+    # 否则 17 字节密钥与真实 8 字节周期错位导致解密乱码。统一取前 8 字节。
+    if len(raw_key) >= 8:
+        return raw_key[:8]
     return raw_key
 
 

@@ -23,13 +23,17 @@ _extra_binaries.append(
 _extra_binaries.append(
     (os.path.join(HERE, "web", "templates", "logo_zl.png"), "templates")
 )
+# 方块颜色表（地图预览真实地形颜色渲染用）
+_extra_binaries.append(
+    (os.path.join(HERE, "web", "templates", "block_colors.json"), "templates")
+)
 
 a = Analysis(
     [os.path.join(HERE, "app.py")],
     pathex=[HERE],
     binaries=_extra_binaries,
     datas=[],
-    hiddenimports=[],
+    hiddenimports=["leveldb", "leveldb._leveldb", "PIL.Image"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -75,6 +79,6 @@ app = BUNDLE(
     info_plist={
         "NSHighResolutionCapable": True,
         "CFBundleDisplayName": "Minecraft 世界转换器",
-        "CFBundleShortVersionString": "1.0.0",
+        "CFBundleShortVersionString": "2.2.1",
     },
 )
