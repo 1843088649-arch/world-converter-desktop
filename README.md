@@ -1,4 +1,4 @@
-# Minecraft 世界转换器
+# Minecraft 世界转换器 · 桌面版（Windows / macOS）
 
 一个基于 [Amulet](https://github.com/Amulet-Team/Amulet-Map-Editor) 的世界转换工具，支持：
 
@@ -6,6 +6,10 @@
 - **同平台不同版本转换**（如 Java 1.21.1 → 26.3.0）
 
 提供两种使用方式：**网页版**（浏览器操作）和 **命令行版**。
+
+> 官网：<https://zl-studio.app.workbuddy.host/>
+> 联合出品：New Super 新宿畔工作室 × ZL Studio 中联工作室
+> 安卓版（世界转换助手）仓库：<https://gitee.com/cocoyueyue/world-converter-android>
 
 ## 〇、网页版（推荐）
 
@@ -137,3 +141,12 @@ pyinstaller build_windows.spec --noconfirm
 产物：`dist\Minecraft世界转换器\` 文件夹（含 `Minecraft世界转换器.exe`），整个文件夹一起发给对方即可。
 
 > 关键依赖（amulet-nbt 2.1.8、amulet-leveldb 1.0.7、amulet-rocksdb 1.0.6、amulet-mutf8 1.0.7）在 Windows 上均有 `cp312-win_amd64` 预编译 wheel，Windows 打包可直接装，无需编译。
+
+
+## 六、开源声明与许可
+
+- 本项目以 **GPLv3** 许可发布，全文见仓库内 [`COPYING`](./COPYING)。
+- 转换引擎：[Amulet Map Editor](https://github.com/Amulet-Team/Amulet-Map-Editor)（MIT License）。
+- 网易存档解密模块 `netease_decrypt.py`：移植自 [Dicecan / NetEaseDecryptorSDK](https://github.com/Dicecan/NetEaseDecryptorSDK)（GPLv3），算法 0x80 1D 30 01 魔数 + XOR 推导，衍生代码同样按 GPLv3 发布；详见文件头声明。
+- 方块颜色表 `web/templates/block_colors.json`：源自 BlockGraver 的 `blocks.json5`（已按 surface_behavior 过滤），仅用于地图预览的近似显示。
+- Minecraft 为 Mojang / Microsoft 的商标；网易中国版为网易公司运营。本项目为社区工具，与 Mojang、Microsoft、网易均无关联。
