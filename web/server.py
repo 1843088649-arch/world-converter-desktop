@@ -221,7 +221,8 @@ def _make_zip(src_dir, zip_path, arcname_base):
             for f in files:
                 fp = os.path.join(root, f)
                 rel = os.path.relpath(fp, src_dir)
-                z.write(fp, os.path.join(arcname_base, rel))
+                # Windows 下 rel 使用反斜杠，zip 规范要求正斜杠，否则部分解压/导入工具识别异常
+                z.write(fp, arcname_base + "/" + rel.replace(os.sep, "/"))
 
 
 def _reveal_path(target):
@@ -252,6 +253,132 @@ def _schedule_delete(path):
     def _rm():
         shutil.rmtree(path, ignore_errors=True)
     threading.Thread(target=_rm, daemon=True).start()
+
+
+# ==================== 原生文件管理器「选择文件夹」（macOS 访达 / Windows 资源管理器） ====================
+
+_PICK_LOCK = threading.Lock()
+
+
+def _pick_folder_native(title, initial_dir=None):
+    """
+    调起系统原生文件夹选择窗口，返回所选文件夹绝对路径；用户取消返回 ""。
+    - macOS：osascript `choose folder`（访达风格的原生选择器）
+    - Windows：PowerShell + WinForms FolderBrowserDialog（资源管理器风格的原生选择器）
+    - Linux：zenity / kdialog（若已安装）
+    阻塞直到用户选完或取消，所以在独立请求线程里调用。
+    """
+    import subprocess
+
+    title = (title or "请选择存档文件夹").strip() or "请选择存档文件夹"
+    if initial_dir and not os.path.isdir(initial_dir):
+        initial_dir = None
+
+    # ---------- macOS ----------
+    if sys.platform == "darwin":
+        def _esc(s):
+            return s.replace("\\", "\\\\").replace('"', '\\"')
+
+        lines = ["set chosen to \"\"", "try"]
+        dflt = ""
+        if initial_dir:
+            dflt = ' default location (POSIX file "%s" as alias)' % _esc(os.path.abspath(initial_dir))
+        lines.append('  set chosen to choose folder with prompt "%s"%s' % (_esc(title), dflt))
+        lines.append("  return POSIX path of chosen")
+        lines.append("on error number -128")
+        lines.append('  return ""')
+        lines.append("end try")
+        script = "\n".join(lines)
+        p = subprocess.run(
+            ["osascript", "-e", script],
+            capture_output=True, text=True, timeout=1800,
+        )
+        out = (p.stdout or "").strip()
+        if not out:
+            err = (p.stderr or "").strip()
+            if p.returncode == 0 or "User canceled" in err or "-128" in err:
+                return ""
+            raise RuntimeError("无法打开访达选择窗口：" + (err or f"osascript 退出码 {p.returncode}"))
+        # `POSIX path of` 末尾带斜杠；根目录除外
+        if out != "/":
+            out = out.rstrip("/")
+        return out
+
+    # ---------- Windows ----------
+    if os.name == "nt":
+        import base64
+
+        def _psq(s):
+            return s.replace("'", "''")
+
+        init_line = ""
+        if initial_dir:
+            init_line = "$dlg.SelectedPath = '%s'" % _psq(os.path.abspath(initial_dir))
+        ps = "\n".join([
+            "Add-Type -AssemblyName System.Windows.Forms",
+            "$dlg = New-Object System.Windows.Forms.FolderBrowserDialog",
+            "$dlg.Description = '%s'" % _psq(title),
+            "$dlg.ShowNewFolderButton = $false",
+            "$dlg.UseDescriptionForTitle = $true",
+            init_line,
+            # 透传的隐藏顶层宿主窗口：避免对话框被浏览器窗口挡在后面
+            "$owner = New-Object System.Windows.Forms.Form",
+            "$owner.TopMost = $true",
+            "$owner.ShowInTaskbar = $false",
+            "$owner.StartPosition = 'CenterScreen'",
+            "$owner.Opacity = 0",
+            "$owner.Show()",
+            "if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {",
+            "  [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dlg.SelectedPath))",
+            "}",
+            "$owner.Close()",
+        ])
+        enc = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        p = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-STA", "-EncodedCommand", enc],
+            capture_output=True, timeout=1800, creationflags=creationflags,
+        )
+        b64 = (p.stdout or b"").decode("ascii", "ignore").strip()
+        if b64:
+            try:
+                return base64.b64decode(b64).decode("utf-8", "replace").strip()
+            except Exception:
+                return ""
+        if p.returncode != 0:
+            err = (p.stderr or b"").decode("utf-8", "replace").strip()
+            raise RuntimeError("无法打开资源管理器选择窗口：" + (err[:300] or f"powershell 退出码 {p.returncode}"))
+        return ""  # 用户取消
+
+    # ---------- Linux ----------
+    for cmd in (
+        ["zenity", "--file-selection", "--directory", "--title=" + title],
+        ["kdialog", "--getexistingdirectory", initial_dir or os.path.expanduser("~"), "--title", title],
+    ):
+        if shutil.which(cmd[0]):
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+            out = (p.stdout or "").strip()
+            return out
+    raise RuntimeError("当前系统没有可用的图形文件夹选择器，请在输入框中手动粘贴路径")
+
+
+@app.route("/api/pick_folder", methods=["POST"])
+def api_pick_folder():
+    """打开系统原生文件夹选择窗口，返回所选路径（取消返回 cancelled=true）。"""
+    payload = request.get_json(silent=True) or {}
+    title = str(payload.get("title") or "请选择 Minecraft 存档文件夹")
+    initial = str(payload.get("initial_dir") or "").strip() or None
+    if not _PICK_LOCK.acquire(blocking=False):
+        return jsonify(error="已经有一个选择窗口打开了，请先完成或关闭它"), 409
+    try:
+        path = _pick_folder_native(title, initial)
+    except Exception as e:
+        return jsonify(error=str(e)), 500
+    finally:
+        _PICK_LOCK.release()
+    if not path:
+        return jsonify(ok=True, cancelled=True, path="")
+    return jsonify(ok=True, cancelled=False, path=path)
 
 
 # ==================== 源存档识别（对齐安卓导入后自动识别） ====================

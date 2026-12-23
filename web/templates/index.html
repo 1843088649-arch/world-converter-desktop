@@ -79,6 +79,19 @@
   select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; font-size: 14px; outline: none; background: #fff; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.6; }
 
+  /* 路径选择：点击输入框/按钮 → 调起系统原生文件夹选择窗口（访达 / 资源管理器） */
+  .path-row { display: flex; gap: 8px; align-items: stretch; }
+  .path-row input[type="text"] { flex: 1; min-width: 0; cursor: pointer; background: #fbfdfb; }
+  .path-row input[type="text"]:read-only { color: var(--ink); }
+  .path-row input[type="text"]::placeholder { color: #9aa89a; }
+  .path-pick-btn {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    padding: 0 14px; border: 1px solid var(--green); border-radius: 9px; background: #fff;
+    color: var(--green-dark); font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s;
+  }
+  .path-pick-btn:hover { background: var(--green-light); }
+  .path-pick-btn:disabled { opacity: .6; cursor: progress; }
+
   .dropzone {
     border: 2px dashed var(--line); border-radius: 12px; padding: 26px 16px; text-align: center;
     cursor: pointer; transition: all .15s;
@@ -257,9 +270,12 @@
     </div>
 
     <div id="convPanelPath" class="field">
-      <label>存档目录绝对路径</label>
-      <input type="text" id="convPath" placeholder="/Users/xxx/Downloads/我的存档（含 level.dat 的文件夹）">
-      <div class="hint">填写本机存档文件夹（直接含 level.dat 的那一层）；粘贴后会自动识别平台与是否网易加密。</div>
+      <label>存档文件夹</label>
+      <div class="path-row">
+        <input type="text" id="convPath" readonly placeholder="点击此处，在系统文件管理器中选中存档文件夹">
+        <button type="button" class="path-pick-btn" data-pick="convPath" data-title="选择基岩版/Java版存档文件夹（含 level.dat 的那一层）">📁 选择文件夹</button>
+      </div>
+      <div class="hint">会打开系统文件管理器（macOS 为访达，Windows 为资源管理器），选中「直接含 level.dat 的那一层文件夹」；选中后会自动识别平台与是否网易加密。</div>
     </div>
 
     <div id="convPanelUpload" style="display:none">
@@ -348,8 +364,11 @@
       <div class="tab map-tab" data-mode="upload">上传 zip</div>
     </div>
     <div id="mapPanelPath" class="field" style="margin-top:0">
-      <label>存档目录绝对路径</label>
-      <input type="text" id="mapPath" placeholder="/Users/xxx/Downloads/我的存档">
+      <label>存档文件夹</label>
+      <div class="path-row">
+        <input type="text" id="mapPath" readonly placeholder="点击此处，在系统文件管理器中选中存档文件夹">
+        <button type="button" class="path-pick-btn" data-pick="mapPath" data-title="选择要预览的存档文件夹（含 level.dat 的那一层）">📁 选择文件夹</button>
+      </div>
     </div>
     <div id="mapPanelUpload" style="display:none">
       <div class="dropzone" id="mapDropzone">
@@ -404,8 +423,11 @@
       <div class="tab dec-tab" data-mode="upload">上传 zip</div>
     </div>
     <div id="decPanelPath" class="field" style="margin-top:0">
-      <label>网易存档目录绝对路径</label>
-      <input type="text" id="decryptPath" placeholder="/Users/xxx/Downloads/网易存档（含 db 文件夹的那一层）">
+      <label>网易存档文件夹</label>
+      <div class="path-row">
+        <input type="text" id="decryptPath" readonly placeholder="点击此处，在系统文件管理器中选中网易存档文件夹">
+        <button type="button" class="path-pick-btn" data-pick="decryptPath" data-title="选择网易加密存档文件夹（含 level.dat 和 db 的那一层）">📁 选择文件夹</button>
+      </div>
     </div>
     <div id="decPanelUpload" style="display:none">
       <div class="dropzone" id="decDropzone">
@@ -457,7 +479,7 @@
     ⚠ 网易版模组方块与部分实体无法映射，原版方块与建筑完整保留；<b>网易加密存档请先解密再转换</b><br>
     提示：基岩版与 Java 版地形生成算法不同，同种子也无法无缝衔接新区块；建议先在基岩版探索够范围，或用世界边界锁定范围<br>
     <br>
-    <b>桌面版 v2.2.1</b>（功能对齐安卓端「世界转换助手」2.2.1）<br>
+    <b>桌面版 v2.2.2</b>（功能对齐安卓端「世界转换助手」2.2.1）<br>
     联合出品：<span class="badge-ns"></span> New Super新宿畔工作室 × <span class="badge-zl"></span> ZL Studio 中联工作室<br>
     <a href="https://zl-studio.app.workbuddy.host/" target="_blank" rel="noopener">中联工作室官网 ↗</a>
     &nbsp;·&nbsp;
@@ -608,6 +630,41 @@
   $('convPath').addEventListener('change', function () {
     var p = $('convPath').value.trim();
     if (p) inspectPath(p); else renderSourceInfo(null);
+  });
+
+  // 调起系统原生文件夹选择窗口（macOS 访达 / Windows 资源管理器）
+  function pickFolderFor(inputId, title) {
+    var inp = $(inputId);
+    var btn = document.querySelector('[data-pick="' + inputId + '"]');
+    if (btn && btn.disabled) return;
+    var oldLabel = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '⏳ 打开中…'; }
+    function reset() { if (btn) { btn.disabled = false; btn.innerHTML = oldLabel; } }
+    fetch('/api/pick_folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: title || '请选择存档文件夹', initial_dir: inp.value.trim() || '' })
+    })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        reset();
+        if (res.d.error) { toast(res.d.error); return; }
+        if (res.d.cancelled || !res.d.path) return;
+        inp.value = res.d.path;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      })
+      .catch(function () { reset(); toast('打开文件夹选择窗口失败'); });
+  }
+  document.querySelectorAll('.path-pick-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      pickFolderFor(btn.dataset.pick, btn.dataset.title);
+    });
+  });
+  ['convPath', 'mapPath', 'decryptPath'].forEach(function (id) {
+    $(id).addEventListener('click', function () {
+      var btn = document.querySelector('[data-pick="' + id + '"]');
+      pickFolderFor(id, btn ? btn.dataset.title : '请选择存档文件夹');
+    });
   });
 
   bindDropzone('convDropzone', 'convFile', 'convFileInfo', function (f) {
@@ -774,7 +831,7 @@
     function proceed() {
       if (!version) { toast('请先选择目标格式与版本'); return; }
       if (srcMode === 'upload' && !srcFile) { toast('请先选择要上传的存档 zip'); return; }
-      if (srcMode === 'path' && !$('convPath').value.trim()) { toast('请填写存档目录的绝对路径'); return; }
+      if (srcMode === 'path' && !$('convPath').value.trim()) { toast('请先点击「选择文件夹」选中存档文件夹'); return; }
 
       if (convInfo && convInfo.info && convInfo.info.encrypted) {
         if (confirm('检测到这是网易加密存档，必须先解密才能转换。\n\n点击「确定」前往解密，点击「取消」留在当前页面。')) {
@@ -938,7 +995,7 @@
   });
 
   $('btnMapPreview').addEventListener('click', function () {
-    if (mapMode === 'path' && !$('mapPath').value.trim()) { toast('请填写存档目录的绝对路径'); return; }
+    if (mapMode === 'path' && !$('mapPath').value.trim()) { toast('请先点击「选择文件夹」选中存档文件夹'); return; }
     if (mapMode === 'upload' && !mapFile) { toast('请先选择要预览的存档 zip'); return; }
     resetMapState();
     var btn = $('btnMapPreview');
@@ -1304,7 +1361,7 @@
   });
 
   $('btnDecrypt').addEventListener('click', function () {
-    if (decMode === 'path' && !$('decryptPath').value.trim()) { toast('请填写网易存档目录的绝对路径'); return; }
+    if (decMode === 'path' && !$('decryptPath').value.trim()) { toast('请先点击「选择文件夹」选中网易存档文件夹'); return; }
     if (decMode === 'upload' && !decFile) { toast('请先选择要解密的存档 zip'); return; }
     var btn = $('btnDecrypt');
     btn.disabled = true;

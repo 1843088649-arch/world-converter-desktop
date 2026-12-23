@@ -79,6 +79,6 @@ app = BUNDLE(
     info_plist={
         "NSHighResolutionCapable": True,
         "CFBundleDisplayName": "Minecraft 世界转换器",
-        "CFBundleShortVersionString": "2.2.1",
+        "CFBundleShortVersionString": "2.2.2",
     },
 )
